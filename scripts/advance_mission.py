@@ -13,7 +13,12 @@ Usage::
 from __future__ import annotations
 
 import argparse
+import fcntl
+import os
 import sys
+import tempfile
+from collections.abc import Iterator
+from contextlib import contextmanager
 from pathlib import Path
 
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
@@ -31,6 +36,42 @@ def _load_or_create(path: Path, roster: tuple[PackageRecord, ...]) -> MissionLed
     if path.is_file():
         return MissionLedger.from_json(path.read_text(encoding="utf-8"), roster=roster)
     return MissionLedger(roster)
+
+
+@contextmanager
+def _exclusive_ledger_lock(path: Path) -> Iterator[None]:
+    """Hold an exclusive advisory lock for a ledger's load-modify-write cycle.
+
+    The lock lives in a sibling ``.lock`` file so replacing the ledger itself
+    never drops the lock.  Concurrent writers serialize instead of silently
+    overwriting one another's transitions.
+    """
+    path.parent.mkdir(parents=True, exist_ok=True)
+    lock_path = path.with_name(f"{path.name}.lock")
+    with lock_path.open("a+", encoding="utf-8") as lock_handle:
+        fcntl.flock(lock_handle.fileno(), fcntl.LOCK_EX)
+        try:
+            yield
+        finally:
+            fcntl.flock(lock_handle.fileno(), fcntl.LOCK_UN)
+
+
+def _write_ledger_atomically(path: Path, text: str) -> None:
+    """Write ``text`` to a sibling temp file and atomically replace ``path``."""
+    path.parent.mkdir(parents=True, exist_ok=True)
+    handle, temp_name = tempfile.mkstemp(
+        dir=path.parent, prefix=f".{path.name}.", suffix=".tmp"
+    )
+    temp_path = Path(temp_name)
+    try:
+        with os.fdopen(handle, "w", encoding="utf-8") as stream:
+            stream.write(text)
+            stream.flush()
+            os.fsync(stream.fileno())
+        os.replace(temp_path, path)
+    except BaseException:
+        temp_path.unlink(missing_ok=True)
+        raise
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -59,20 +100,20 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
 
     roster = build_roster()
-    ledger = _load_or_create(args.ledger, roster)
-    # Report the *actual* source phase of the move (a jump can come from any
-    # later phase — the message must not claim every move starts at brief).
-    prior = ledger.get(args.slug).phase
-    try:
-        entry = ledger.jump(
-            args.slug, args.phase, args.by, args.version, note=args.note
-        )
-    except (KeyError, ValueError) as exc:
-        print(f"error: {exc}", file=sys.stderr)
-        return 1
+    with _exclusive_ledger_lock(args.ledger):
+        ledger = _load_or_create(args.ledger, roster)
+        # Report the *actual* source phase of the move (a jump can come from any
+        # later phase — the message must not claim every move starts at brief).
+        prior = ledger.get(args.slug).phase
+        try:
+            entry = ledger.jump(
+                args.slug, args.phase, args.by, args.version, note=args.note
+            )
+        except (KeyError, ValueError) as exc:
+            print(f"error: {exc}", file=sys.stderr)
+            return 1
 
-    args.ledger.parent.mkdir(parents=True, exist_ok=True)
-    args.ledger.write_text(ledger.to_json(), encoding="utf-8")
+        _write_ledger_atomically(args.ledger, ledger.to_json())
     print(
         f"{entry.slug}: {prior.value} → {entry.phase.value}  "
         f"(by {entry.updated_by} @ {entry.version})"

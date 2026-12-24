@@ -9,3 +9,15 @@ updates:
     groups:
       github-actions:
         patterns: ["*"]
+
+  # Python runtime/dev dependencies declared in pyproject.toml and locked in
+  # uv.lock. The vendored bond-api is refreshed by scripts/vendor.py against
+  # its recorded upstream commit, not by Dependabot.
+  - package-ecosystem: uv
+    directory: "/"
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 5
+    groups:
+      python-dependencies:
+        patterns: ["*"]
