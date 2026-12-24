@@ -21,3 +21,7 @@ updates:
     groups:
       python-dependencies:
         patterns: ["*"]
+    ignore:
+      # bond-api is a vendored path dependency (see [tool.uv.sources]); Dependabot
+      # otherwise resolves it against PyPI and fails.
+      - dependency-name: "bond-api"

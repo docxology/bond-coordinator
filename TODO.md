@@ -9,12 +9,13 @@ one self-contained HTML dashboard (`situation.py`).  The `src/` core is pure
 (stdlib + `pyyaml`, no sibling imports); `scripts/` holds the thin
 orchestrators that bind it to disk and to `bond-api` discovery.
 
-**Verified state, re-measured 2026-11-04 after the `bond-api` vendoring round**
-(Python 3.14.9, pytest 9.1.1): **232 tests passing, 1 skipped, 100.00% line +
-branch coverage on `src/`** (615 statements, 180 branches, 0 missed) against the
-enforced `--cov-fail-under=90` floor.  `ruff check`, `ruff format --check` (32
-files), and `mypy` (15 source files) are clean across `src scripts tests`, and
-`scripts/vendor.py --check` reports `vendor/bond-api: ok` (0 findings).
+**Verified state, re-measured 2026-12-24 after the ledger validation tests
+and reconcile path fixes** (Python 3.14.10, pytest 9.1.1): **249 tests
+passing, 1 skipped, 100.00% line + branch coverage on `src/`** (666 statements,
+212 branches, 0 missed) against the enforced `--cov-fail-under=90` floor.
+`ruff check`, `ruff format --check` (32 files), and `mypy` (15 source files)
+are clean across `src scripts tests`, and `scripts/vendor.py --check` reports
+`vendor/bond-api: ok` (0 findings).
 
 Every item below is open as of that measurement.  Completed work is deleted, not
 archived: the five findings from the adversarial audit
@@ -27,12 +28,12 @@ tree before deleting it.
 
 ## Open work
 
-Six items.  Five carry over from
+Five items, all carried over from
 `../output/verify/bond-coordinator.unresolved.json` (the audit findings the
-remediation pass could **not** close); one (`LEDGER-BRANCH-1`) predates them.
-(`DOC-XREF-1` — the positional `TODO.md item 1` cross-references — is closed
-and deleted: `README.md`, `docs/faq.md`, and `src/bond_coordinator/ledger.py`
-now cite `TODO.md#ledger-io-1`.)
+remediation pass could **not** close).  (`DOC-XREF-1` — the positional
+`TODO.md item 1` cross-references — is closed and deleted: `README.md`,
+`docs/faq.md`, and `src/bond_coordinator/ledger.py` now cite
+`TODO.md#ledger-io-1`.)
 
 ### Correctness
 
@@ -135,30 +136,6 @@ uv run pytest tests/test_scripts_smoke.py::TestBuildSituationRoom -v
 # identical) — the reworked test must still pass; today's test does not.
 ```
 
-#### `LEDGER-BRANCH-1` — the `_transition` defensive branch is unreachable and unbound
-
-**Weak:** `src/bond_coordinator/ledger.py:293` carries
-`else:  # pragma: no cover — defensive; jump is only 0/-1 from the public API`.
-The invariant it names is real but is enforced only by reading the three call
-sites — `advance` passes `0` (`ledger.py:252`), `jump` passes a target
-(`ledger.py:263`), `touch` passes `-1` (`ledger.py:271`).  Nothing fails if a
-fourth caller is added with an out-of-range `jump`.  The pragma is honest
-(marked, not hidden) — but an excluded line is an unverified line.
-
-**Done looks like:** the three callers pass a small typed intent (enum or
-literal union) so the invalid case is a type error and the branch disappears,
-*or* the branch is kept and reached by a test that constructs the invalid
-intent directly, removing the pragma.
-
-**Demonstrate:**
-
-```bash
-# Either the pragma is gone…
-! grep -n "pragma: no cover" src/bond_coordinator/ledger.py
-# …and coverage stays at 100% with no excluded lines:
-uv run pytest tests/ --cov=src --cov-report=term-missing --cov-fail-under=100
-```
-
 ### Extension
 
 <a id="ledger-io-1"></a>
@@ -252,15 +229,6 @@ uv run python scripts/status_report.py --json \
   `uv.lock`; it is not a member of a shared `uv` workspace, so every gate below
   runs from this directory and resolves `bond-api` from the vendored copy
   (`vendor/bond-api`).
-- **Three reconcile CLI tests assume the checkout keeps its own name under the
-  fleet root.**  `tests/test_reconcile.py` resolves the CLI as
-  `<parent>/bond-coordinator/scripts/reconcile.py` (`BOND = parents[2]`), so a
-  checkout renamed in place fails those three with `FileNotFoundError` while
-  lock, sync and the rest of the suite pass.  Measured 2026-11-04: identical at
-  the pre-vendoring head `239a415` (sibling `bond-api` present) and at the
-  vendored head in a parent holding no siblings, so this is a test-harness
-  convention, not a dependency on a sibling.  Fix shape: resolve the CLI from
-  `Path(__file__).resolve().parents[1]`, which is the same path in the fleet.
 
 ## Verification
 
@@ -270,7 +238,7 @@ directory (it is not a member of the template `uv` workspace).
 ```bash
 uv sync --extra dev
 
-# 1. Suite + coverage gate — expect: 233 tests (232 passed; the real-films CLI
+# 1. Suite + coverage gate — expect: 249 tests (248 passed; the real-films CLI
 #    test skips when no slug-named fleet sibling is checked out), 100.00%,
 #    "Required test coverage of 90% reached."
 uv run pytest tests/ --cov=src --cov-fail-under=90

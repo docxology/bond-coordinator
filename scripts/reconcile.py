@@ -26,8 +26,9 @@ import sys
 from pathlib import Path
 from typing import Any
 
-REPO = Path(__file__).resolve().parents[2]  # -> fleet root (sibling repos)
-sys.path.insert(0, str(REPO / "bond-coordinator" / "src"))
+PROJECT_ROOT = Path(__file__).resolve().parents[1]  # -> this package root
+REPO = PROJECT_ROOT.parent  # -> fleet root (sibling repos)
+sys.path.insert(0, str(PROJECT_ROOT / "src"))
 
 from bond_coordinator import build_roster
 from bond_coordinator.reconcile import (
