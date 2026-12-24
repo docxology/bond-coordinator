@@ -251,8 +251,86 @@ class TestPersistence:
         with pytest.raises(ValueError, match="'current' must be an object"):
             MissionLedger.from_json('{"current": [], "history": []}')
 
+    def test_from_json_rejects_non_list_history(self) -> None:
+        with pytest.raises(ValueError, match="'history' must be a list"):
+            MissionLedger.from_json('{"current": {}, "history": {}}')
+
+    def test_from_json_rejects_unknown_package_in_current(
+        self, fresh_ledger, sample_roster
+    ) -> None:
+        payload = json.loads(fresh_ledger.to_json())
+        payload["current"]["not_a_film"] = payload["current"]["dr_no"]
+        with pytest.raises(ValueError, match="unknown package 'not_a_film'"):
+            MissionLedger.from_json(json.dumps(payload), roster=sample_roster)
+
+    def test_from_json_rejects_missing_history_for_registered_package(
+        self, fresh_ledger, sample_roster
+    ) -> None:
+        payload = json.loads(fresh_ledger.to_json())
+        payload["history"] = [
+            row for row in payload["history"] if row["slug"] != "dr_no"
+        ]
+        with pytest.raises(ValueError, match="missing history for 'dr_no'"):
+            MissionLedger.from_json(json.dumps(payload), roster=sample_roster)
+
+    def test_from_json_rejects_non_object_current_entry(
+        self, fresh_ledger, sample_roster
+    ) -> None:
+        payload = json.loads(fresh_ledger.to_json())
+        payload["current"]["dr_no"] = ["not", "an", "object"]
+        with pytest.raises(
+            ValueError, match="current entry for 'dr_no' must be an object"
+        ):
+            MissionLedger.from_json(json.dumps(payload), roster=sample_roster)
+
+    def test_from_json_rejects_invalid_current_entry(
+        self, fresh_ledger, sample_roster
+    ) -> None:
+        payload = json.loads(fresh_ledger.to_json())
+        payload["current"]["dr_no"]["phase"] = "not_a_phase"
+        with pytest.raises(ValueError, match="invalid current state for 'dr_no'"):
+            MissionLedger.from_json(json.dumps(payload), roster=sample_roster)
+
+    def test_from_json_rejects_current_entry_with_mismatched_slug(
+        self, fresh_ledger, sample_roster
+    ) -> None:
+        payload = json.loads(fresh_ledger.to_json())
+        payload["current"]["dr_no"]["slug"] = "goldfinger"
+        with pytest.raises(ValueError, match="names a different package"):
+            MissionLedger.from_json(json.dumps(payload), roster=sample_roster)
+
 
 class TestEntryCodec:
+    def _entry_dict(self) -> dict[str, str]:
+        return {
+            "slug": "goldfinger",
+            "phase": "recon",
+            "updated_by": "agent-007",
+            "updated_at": FIXED_NOW.isoformat(),
+            "version": "0.1.0",
+            "note": "",
+        }
+
+    def test_from_dict_rejects_missing_required_field(self) -> None:
+        row = self._entry_dict()
+        del row["updated_by"]
+        with pytest.raises(ValueError, match="missing required field 'updated_by'"):
+            LedgerEntry.from_dict(row)
+
+    def test_from_dict_rejects_invalid_phase(self) -> None:
+        row = self._entry_dict()
+        row["phase"] = "not_a_phase"
+        with pytest.raises(ValueError, match="goldfinger.*invalid phase 'not_a_phase'"):
+            LedgerEntry.from_dict(row)
+
+    def test_from_dict_rejects_invalid_updated_at(self) -> None:
+        row = self._entry_dict()
+        row["updated_at"] = "not-a-timestamp"
+        with pytest.raises(
+            ValueError, match="goldfinger.*invalid 'updated_at' timestamp"
+        ):
+            LedgerEntry.from_dict(row)
+
     def test_entry_roundtrip(self) -> None:
         entry = LedgerEntry(
             slug="goldfinger",

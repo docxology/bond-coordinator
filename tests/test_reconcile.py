@@ -30,6 +30,7 @@ from bond_coordinator.reconcile import (
 )
 
 BOND = Path(__file__).resolve().parents[2]
+PACKAGE_ROOT = Path(__file__).resolve().parents[1]
 
 
 class TestGadgetPurpose:
@@ -232,7 +233,7 @@ def test_reconcile_cli_against_real_films(tmp_path: Path) -> None:
     result = subprocess.run(
         [
             sys.executable,
-            str(BOND / "bond-coordinator" / "scripts" / "reconcile.py"),
+            str(PACKAGE_ROOT / "scripts" / "reconcile.py"),
             "--slugs",
             *REAL_FILMS,
             "--write",
@@ -240,7 +241,7 @@ def test_reconcile_cli_against_real_films(tmp_path: Path) -> None:
         ],
         capture_output=True,
         text=True,
-        cwd=str(BOND / "bond-coordinator"),
+        cwd=str(PACKAGE_ROOT),
         check=False,
     )
     assert result.returncode == 0, result.stderr
@@ -331,7 +332,7 @@ def test_reconcile_cli_reports_a_real_codename_override(tmp_path: Path) -> None:
     result = subprocess.run(
         [
             sys.executable,
-            str(BOND / "bond-coordinator" / "scripts" / "reconcile.py"),
+            str(PACKAGE_ROOT / "scripts" / "reconcile.py"),
             "--slugs",
             "dr_no",
             "--bond-root",
@@ -339,7 +340,7 @@ def test_reconcile_cli_reports_a_real_codename_override(tmp_path: Path) -> None:
         ],
         capture_output=True,
         text=True,
-        cwd=str(BOND / "bond-coordinator"),
+        cwd=str(PACKAGE_ROOT),
         check=False,
     )
     assert result.returncode == 0, result.stderr
@@ -372,7 +373,7 @@ def test_reconcile_isolates_a_broken_film(tmp_path: Path) -> None:
     result = subprocess.run(
         [
             sys.executable,
-            str(BOND / "bond-coordinator" / "scripts" / "reconcile.py"),
+            str(PACKAGE_ROOT / "scripts" / "reconcile.py"),
             "--slugs",
             "goldfinger",
             "skyfall",
@@ -383,7 +384,7 @@ def test_reconcile_isolates_a_broken_film(tmp_path: Path) -> None:
         ],
         capture_output=True,
         text=True,
-        cwd=str(BOND / "bond-coordinator"),
+        cwd=str(PACKAGE_ROOT),
         check=False,
     )
 
@@ -427,7 +428,7 @@ def test_reconcile_harvests_no_builtin_docstrings_from_a_real_film(
     result = subprocess.run(
         [
             sys.executable,
-            str(BOND / "bond-coordinator" / "scripts" / "reconcile.py"),
+            str(PACKAGE_ROOT / "scripts" / "reconcile.py"),
             "--slugs",
             "dr_no",
             "--bond-root",
@@ -437,7 +438,7 @@ def test_reconcile_harvests_no_builtin_docstrings_from_a_real_film(
         ],
         capture_output=True,
         text=True,
-        cwd=str(BOND / "bond-coordinator"),
+        cwd=str(PACKAGE_ROOT),
         check=False,
     )
     assert result.returncode == 0, result.stderr
