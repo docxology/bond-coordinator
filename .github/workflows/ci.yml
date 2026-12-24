@@ -1,0 +1,37 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  checks:
+    name: Tests, lint, format, types, vendor
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v10
+        with:
+          version: "0.14.0"
+          python-version: "3.11"
+          enable-cache: true
+      - name: Install dependencies
+        run: uv sync --frozen --extra dev
+      - name: Vendor provenance
+        run: uv run python scripts/vendor.py --check
+      - name: Tests and coverage
+        run: uv run pytest tests/ --cov=src --cov-fail-under=90
+      - name: Lint
+        run: uv run ruff check src scripts tests
+      - name: Format
+        run: uv run ruff format --check src scripts tests
+      - name: Type check
+        run: uv run mypy

@@ -158,6 +158,10 @@ def parse_gate_manifest(payload: object) -> dict[str, GateResult]:
         name = row.get("package")
         if not isinstance(name, str) or not name:
             raise ValueError(f"gate manifest row has no 'package' name: {row!r}")
+        if name in results:
+            raise ValueError(
+                f"gate manifest contains duplicate rows for package {name!r}"
+            )
         verdict = row.get("verdict", "")
         results[name] = GateResult(
             package=name,

@@ -281,6 +281,57 @@ class TestAdvanceMission:
         )
         assert result.returncode == 1
 
+    def test_concurrent_advances_preserve_every_transition(
+        self, tmp_path: Path
+    ) -> None:
+        """Overlapping writers must serialize and keep every audit entry."""
+        ledger = tmp_path / "ledger.json"
+        slugs = [
+            "dr_no",
+            "goldfinger",
+            "goldeneye",
+            "skyfall",
+            "no_time_to_die",
+            "casino_royale_2006",
+            "thunderball",
+        ]
+        processes = [
+            subprocess.Popen(
+                [
+                    sys.executable,
+                    str(SCRIPTS / "advance_mission.py"),
+                    "--slug",
+                    slug,
+                    "--phase",
+                    "recon",
+                    "--by",
+                    "agent-007",
+                    "--version",
+                    "0.1.0",
+                    "--ledger",
+                    str(ledger),
+                ],
+                cwd=PROJECT_ROOT,
+                stdout=subprocess.PIPE,
+                stderr=subprocess.PIPE,
+                text=True,
+            )
+            for slug in slugs
+        ]
+        outputs = [process.communicate(timeout=60) for process in processes]
+        failures = [
+            (slug, process.returncode, output)
+            for slug, process, output in zip(slugs, processes, outputs)
+            if process.returncode != 0
+        ]
+        assert not failures, failures
+
+        payload = json.loads(ledger.read_text(encoding="utf-8"))
+        for slug in slugs:
+            assert payload["current"][slug]["phase"] == "recon"
+            phases = [row["phase"] for row in payload["history"] if row["slug"] == slug]
+            assert phases == ["brief", "recon"]
+
 
 class TestGenerateManuscriptVariables:
     @pytest.mark.skipif(

@@ -76,6 +76,24 @@ class TestParseGateManifest:
         results = parse_gate_manifest(json.loads(path.read_text(encoding="utf-8")))
         assert results["dr_no"].coverage == 98.0
 
+    def test_duplicate_package_rows_pass_then_fail_raises(self) -> None:
+        with pytest.raises(ValueError, match="duplicate.*goldfinger"):
+            parse_gate_manifest(
+                [
+                    _row("goldfinger", 100.0),
+                    _row("goldfinger", 50.0, failed=2, verdict="fail"),
+                ]
+            )
+
+    def test_duplicate_package_rows_fail_then_pass_raises(self) -> None:
+        with pytest.raises(ValueError, match="duplicate.*goldfinger"):
+            parse_gate_manifest(
+                [
+                    _row("goldfinger", 50.0, failed=2, verdict="fail"),
+                    _row("goldfinger", 100.0),
+                ]
+            )
+
     def test_gate_result_rejects_empty_package_on_construction(self) -> None:
         """The dataclass invariant holds even for direct construction."""
         with pytest.raises(ValueError, match="non-empty"):

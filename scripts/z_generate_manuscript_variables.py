@@ -94,7 +94,9 @@ def main(argv: list[str] | None = None) -> int:
     )
 
     out_dir = PROJECT_ROOT / "output" / "manuscript"
-    written = resolve_manuscript_tree(PROJECT_ROOT / "docs" / "manuscript", out_dir, variables)
+    written = resolve_manuscript_tree(
+        PROJECT_ROOT / "docs" / "manuscript", out_dir, variables
+    )
     print(f"resolved {len(variables)} tokens into {len(written)} manuscript files")
     print(f"  variables -> {data_path}")
     print(f"  tree      -> {out_dir}")

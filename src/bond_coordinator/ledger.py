@@ -15,7 +15,7 @@ is built; this one has simply not adopted it yet (see ``TODO.md#ledger-io-1``).
 from __future__ import annotations
 
 import json
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 
@@ -77,12 +77,39 @@ class LedgerEntry:
 
     @classmethod
     def from_dict(cls, data: dict[str, object]) -> LedgerEntry:
-        """Rebuild an entry from :meth:`to_dict` output."""
-        updated_at = datetime.fromisoformat(str(data["updated_at"]))
+        """Rebuild an entry from :meth:`to_dict` output.
+
+        Raises :class:`ValueError` naming the offending field when a required
+        field is missing or malformed.  Naive timestamps are rejected here so
+        that a loaded entry can never crash :meth:`MissionLedger.is_stale`.
+        """
+        for field in ("slug", "phase", "updated_by", "updated_at", "version"):
+            if field not in data:
+                raise ValueError(f"ledger entry is missing required field {field!r}")
+        slug = str(data["slug"])
+        try:
+            phase = MissionPhase(str(data["phase"]))
+        except ValueError as exc:
+            raise ValueError(
+                f"ledger entry for {slug!r} has invalid phase {data['phase']!r}"
+            ) from exc
+        raw_updated_at = data["updated_at"]
+        try:
+            updated_at = datetime.fromisoformat(str(raw_updated_at))
+        except ValueError as exc:
+            raise ValueError(
+                f"ledger entry for {slug!r} has invalid 'updated_at' "
+                f"timestamp {raw_updated_at!r}"
+            ) from exc
+        if updated_at.tzinfo is None or updated_at.utcoffset() is None:
+            raise ValueError(
+                f"ledger entry for {slug!r} has a naive 'updated_at' timestamp "
+                f"{raw_updated_at!r}; timezone-aware ISO-8601 is required"
+            )
         note = data.get("note")
         return cls(
-            slug=str(data["slug"]),
-            phase=MissionPhase(str(data["phase"])),
+            slug=slug,
+            phase=phase,
             updated_by=str(data["updated_by"]),
             updated_at=updated_at,
             version=str(data["version"]),
@@ -345,8 +372,12 @@ class MissionLedger:
     ) -> MissionLedger:
         """Rebuild a ledger from :meth:`to_json` output.
 
-        Validates that every recorded slug exists in ``roster``; raises
-        :class:`ValueError` for unknown packages or malformed payloads.
+        The payload is validated before the ledger is constructed: every slug
+        must be in ``roster``, each package's history must replay from
+        ``brief`` with forward-only (or same-phase) transitions, every
+        package must have a ``current`` entry that matches its latest history
+        entry, and timestamps must be timezone-aware.  Raises
+        :class:`ValueError` naming the package and field for any violation.
         """
         try:
             payload = json.loads(data)
@@ -359,15 +390,21 @@ class MissionLedger:
         ):
             raise ValueError("ledger JSON must contain 'current' and 'history'")
 
-        ledger = cls.__new__(cls)
-        ledger._roster = roster
-        ledger._now_fn = now_fn
-        ledger._current = {}
-        ledger._history = []
+        current_rows = payload["current"]
+        if not isinstance(current_rows, Mapping):
+            raise ValueError(  # noqa: TRY004 — single exception contract
+                f"ledger JSON 'current' must be an object, got "
+                f"{type(current_rows).__name__}"
+            )
+        raw_history = payload["history"]
+        if not isinstance(raw_history, list):
+            raise ValueError(  # noqa: TRY004 — single exception contract
+                f"ledger JSON 'history' must be a list, got {type(raw_history).__name__}"
+            )
 
         known = {record.slug for record in roster}
         history_rows: list[dict[str, object]] = []
-        for row in payload["history"]:
+        for row in raw_history:
             if not isinstance(row, dict):
                 # ValueError (not TypeError): from_json has a single exception
                 # contract for every data-validity problem the caller may hit.
@@ -377,12 +414,68 @@ class MissionLedger:
                 raise ValueError(f"ledger references unknown package {slug!r}")
             history_rows.append(row)
 
-        for row in history_rows:
-            entry = LedgerEntry.from_dict(row)
-            ledger._history.append(entry)
-            ledger._current[entry.slug] = entry
+        for slug in current_rows:
+            if slug not in known:
+                raise ValueError(f"ledger references unknown package {slug!r}")
 
         for record in roster:
-            if record.slug not in ledger._current:
+            if record.slug not in current_rows:
                 raise ValueError(f"ledger is missing current state for {record.slug!r}")
+
+        ledger = cls.__new__(cls)
+        ledger._roster = roster
+        ledger._now_fn = now_fn
+        ledger._current = {}
+        ledger._history = []
+
+        latest: dict[str, LedgerEntry] = {}
+        for row in history_rows:
+            try:
+                entry = LedgerEntry.from_dict(row)
+            except ValueError as exc:
+                raise ValueError(
+                    f"invalid ledger history entry for {row.get('slug', '')!r}: {exc}"
+                ) from exc
+            prior = latest.get(entry.slug)
+            if prior is None:
+                if entry.phase is not MissionPhase.BRIEF:
+                    raise ValueError(
+                        f"ledger history for {entry.slug!r} must start at "
+                        f"{MissionPhase.BRIEF.value!r}, got {entry.phase.value!r}"
+                    )
+            elif entry.phase.phase_index < prior.phase.phase_index:
+                raise ValueError(
+                    f"illegal transition for {entry.slug!r}: "
+                    f"{prior.phase.value!r} → {entry.phase.value!r} "
+                    "moves the mission backwards"
+                )
+            ledger._history.append(entry)
+            latest[entry.slug] = entry
+
+        for record in roster:
+            final = latest.get(record.slug)
+            if final is None:
+                raise ValueError(f"ledger is missing history for {record.slug!r}")
+            current_row = current_rows[record.slug]
+            if not isinstance(current_row, dict):
+                raise ValueError(  # noqa: TRY004 — single exception contract
+                    f"ledger current entry for {record.slug!r} must be an object"
+                )
+            try:
+                current_entry = LedgerEntry.from_dict(current_row)
+            except ValueError as exc:
+                raise ValueError(
+                    f"invalid current state for {record.slug!r}: {exc}"
+                ) from exc
+            if current_entry.slug != record.slug:
+                raise ValueError(
+                    f"ledger current state for {record.slug!r} names a different "
+                    f"package: {current_entry.slug!r}"
+                )
+            if current_entry != final:
+                raise ValueError(
+                    f"ledger current state for {record.slug!r} disagrees with "
+                    "the latest history entry"
+                )
+            ledger._current[record.slug] = current_entry
         return ledger

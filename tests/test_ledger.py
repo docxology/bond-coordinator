@@ -205,6 +205,52 @@ class TestPersistence:
         fresh_ledger.advance("dr_no", "agent-007", "0.1.0")
         assert fresh_ledger.to_json() == fresh_ledger.to_json()
 
+    def test_from_json_rejects_current_disagreeing_with_history(
+        self, fresh_ledger, sample_roster
+    ) -> None:
+        payload = json.loads(fresh_ledger.to_json())
+        payload["current"]["goldfinger"]["phase"] = "debrief"
+        with pytest.raises(ValueError, match="goldfinger.*disagrees"):
+            MissionLedger.from_json(json.dumps(payload), roster=sample_roster)
+
+    def test_from_json_rejects_backward_history(
+        self, fresh_ledger, sample_roster
+    ) -> None:
+        fresh_ledger.jump("goldfinger", "plan", "agent-007", "0.1.0")
+        payload = json.loads(fresh_ledger.to_json())
+        brief = next(
+            row
+            for row in payload["history"]
+            if row["slug"] == "goldfinger" and row["phase"] == "brief"
+        )
+        backward = dict(brief, phase="recon", updated_at="2026-08-04T12:00:01+00:00")
+        payload["history"].append(backward)
+        payload["current"]["goldfinger"] = backward
+        with pytest.raises(ValueError, match="goldfinger.*backwards"):
+            MissionLedger.from_json(json.dumps(payload), roster=sample_roster)
+
+    def test_from_json_rejects_history_not_starting_at_brief(
+        self, fresh_ledger, sample_roster
+    ) -> None:
+        payload = json.loads(fresh_ledger.to_json())
+        payload["history"][0]["phase"] = "recon"
+        payload["current"]["dr_no"]["phase"] = "recon"
+        with pytest.raises(ValueError, match="dr_no.*start at 'brief'"):
+            MissionLedger.from_json(json.dumps(payload), roster=sample_roster)
+
+    def test_from_json_rejects_naive_timestamp(
+        self, fresh_ledger, sample_roster
+    ) -> None:
+        payload = json.loads(fresh_ledger.to_json())
+        payload["history"][0]["updated_at"] = "2026-08-04T12:00:00"
+        payload["current"]["dr_no"]["updated_at"] = "2026-08-04T12:00:00"
+        with pytest.raises(ValueError, match="dr_no.*naive"):
+            MissionLedger.from_json(json.dumps(payload), roster=sample_roster)
+
+    def test_from_json_rejects_non_object_current(self) -> None:
+        with pytest.raises(ValueError, match="'current' must be an object"):
+            MissionLedger.from_json('{"current": [], "history": []}')
+
 
 class TestEntryCodec:
     def test_entry_roundtrip(self) -> None:
