@@ -46,3 +46,7 @@ files:
   - 02_methods.md
   - 04_discussion.md
   - 99_references.md
+publication:
+  github_repository: "docxology/bond-coordinator"
+  repository_url: "https://github.com/docxology/bond-coordinator"
+  release_status: "repository-standard compliance baseline"
