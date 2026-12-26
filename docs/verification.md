@@ -13,6 +13,8 @@ python -m pytest -q
 | Documentation | `docs/` pages and local links resolve |
 | Versioning | version `0.1.0` is consistent across metadata files |
 
+The `docs-and-release` CI job runs `uv run --no-sync python scripts/check_standards.py` (version consistency, standard docs, manuscript sections) and `uv run --no-sync python scripts/build_api_docs.py --check` (generated API index freshness).
+
 ## Expected results
 
 Tests pass and the repository satisfies the required checks of
