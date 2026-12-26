@@ -65,14 +65,14 @@ def generate() -> str:
                 )
             lines.append("")
         classes = [
-            (name, obj)
-            for name, obj in inspect.getmembers(module, inspect.isclass)
-            if obj.__module__ == module.__name__ and not name.startswith("_")
+            (cls_name, cls_obj)
+            for cls_name, cls_obj in inspect.getmembers(module, inspect.isclass)
+            if cls_obj.__module__ == module.__name__ and not cls_name.startswith("_")
         ]
         if classes:
             lines.extend(["| Class | Summary |", "| --- | --- |"])
-            for name, obj in sorted(classes):
-                lines.append(f"| `{name}` | {_summary(obj)} |")
+            for cls_name, cls_obj in sorted(classes):
+                lines.append(f"| `{cls_name}` | {_summary(cls_obj)} |")
             lines.append("")
     return "\n".join(lines).rstrip() + "\n"
 

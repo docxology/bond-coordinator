@@ -78,7 +78,9 @@ def main() -> int:
     except (OSError, yaml.YAMLError) as exc:
         errors.append(f"manuscript config unreadable: {exc}")
         config = {}
-    paper = config.get("paper") if isinstance(config, dict) else {}
+    if not isinstance(config, dict):
+        config = {}
+    paper = config.get("paper") or {}
     if str(paper.get("version")) != version:
         errors.append(f"manuscript paper.version {paper.get('version')!r} != {version}")
     if not config.get("authors"):
