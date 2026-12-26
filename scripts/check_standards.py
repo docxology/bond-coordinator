@@ -107,7 +107,8 @@ def main() -> int:
         for e in errors:
             print(f" - {e}", file=sys.stderr)
         return 1
-    print(f"Standards check OK: version {version}, {len(files)} manuscript sections")
+    file_count = len(files) if isinstance(files, list) else 0
+    print(f"Standards check OK: version {version}, {file_count} manuscript sections")
     return 0
 
 
