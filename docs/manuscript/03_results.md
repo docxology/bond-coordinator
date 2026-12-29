@@ -33,7 +33,7 @@ evidence about any film's actual test suite.
 The roster is canon-ordered and complete: it spans `{{REGISTRY_FIRST_SLUG}}`
 ({{REGISTRY_FIRST_YEAR}}) through `{{REGISTRY_LAST_SLUG}}`
 ({{REGISTRY_LAST_YEAR}}) with every Eon entry and both non-Eon entries.
-The full slug list is: {{REGISTRY_PACKAGES_CSV}}.  Each record carries a
+The full roster is `{{REGISTRY_PACKAGES_CSV}}`. Each record carries a
 provisional mission codename and the core concepts that will power that film's
 software payload, so the registry is both an inventory and a build briefing.
 

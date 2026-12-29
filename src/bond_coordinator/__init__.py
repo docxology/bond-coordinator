@@ -55,7 +55,7 @@ from .types import (
     PackageStatus,
 )
 
-__version__ = "0.1.0"
+__version__ = "2026.12.29"
 
 __all__ = [
     "COORDINATOR_CODENAME",

@@ -5,7 +5,7 @@
 paper:
   title: "BOND-COORDINATOR"
   subtitle: "The Registry and Situation Room for the BOND Suite"
-  version: "0.1.0"
+  version: "2026.12.29"
   date: "2026-08-04"
 
 authors:
