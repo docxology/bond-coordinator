@@ -19,6 +19,6 @@ Additional locations are config-declared publication evidence; the central index
 The index above is inherited from the template workspace — its generator,
 `scripts/docgen/publication_records.py`, is not part of this standalone repo —
 and it has not been re-verified for this package: the `pypi` location names
-version `2.5.2` while this package is `0.1.0`, and the `github_pages` (404),
+version `2.5.2` while the package at that baseline was `0.1.0`, and the `github_pages` (404),
 `huggingface_hub` (401), and Zenodo (403) locations do not resolve
 unauthenticated.  Treat them as unverified until the index is regenerated.
