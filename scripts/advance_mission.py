@@ -2,7 +2,7 @@
 
 Loads (or creates) the persisted mission ledger, applies a forward-only phase
 transition via the pure-core ``MissionLedger``, and writes the audit-trail
-JSON back.  Illegal (backwards) transitions exit non-zero.
+JSON back.  Unknown slugs and illegal transitions exit 1 without writing it.
 
 Usage::
 
@@ -102,10 +102,9 @@ def main(argv: list[str] | None = None) -> int:
     roster = build_roster()
     with _exclusive_ledger_lock(args.ledger):
         ledger = _load_or_create(args.ledger, roster)
-        # Report the *actual* source phase of the move (a jump can come from any
-        # later phase — the message must not claim every move starts at brief).
-        prior = ledger.get(args.slug).phase
         try:
+            # Capture the actual source phase before the jump changes it.
+            prior = ledger.get(args.slug).phase
             entry = ledger.jump(
                 args.slug, args.phase, args.by, args.version, note=args.note
             )

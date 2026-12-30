@@ -269,17 +269,27 @@ class TestAdvanceMission:
         assert result.returncode == 1
         assert "backwards" in result.stderr or "backwards" in result.stdout
 
-    def test_unknown_slug_exits_nonzero(self, tmp_path: Path) -> None:
-        result = _run(
-            "advance_mission.py",
-            "--slug",
-            "not_a_film",
-            "--phase",
-            "recon",
-            "--ledger",
-            str(tmp_path / "l.json"),
-        )
+    @pytest.mark.parametrize("existing", [False, True])
+    def test_unknown_slug_exits_nonzero(self, tmp_path: Path, existing: bool) -> None:
+        ledger = tmp_path / "ledger.json"
+        args = ("--phase", "recon", "--ledger", str(ledger))
+        if existing:
+            seed = _run("advance_mission.py", "--slug", "goldfinger", *args)
+            assert seed.returncode == 0, seed.stderr
+        before = ledger.read_bytes() if existing else None
+
+        result = _run("advance_mission.py", "--slug", "not_a_film", *args)
+
         assert result.returncode == 1
+        assert result.stdout == ""
+        assert result.stderr.startswith("error: ")
+        assert "not_a_film" in result.stderr
+        assert "not registered" in result.stderr
+        assert "Traceback" not in result.stderr
+        if existing:
+            assert ledger.read_bytes() == before
+        else:
+            assert not ledger.exists()
 
     def test_concurrent_advances_preserve_every_transition(
         self, tmp_path: Path
