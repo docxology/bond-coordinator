@@ -10,6 +10,8 @@ All notable changes to `bond-coordinator` are documented here. The format follow
 
 - Include the integration backlog linked from the vendored `bond-api` README.
   The vendor checker verifies `TODO.md` against the same upstream pin (#33).
+- Unknown slugs now produce a concise error from `advance_mission.py` without
+  creating or changing the ledger.
 
 ## [2026.12.29] (planned)
 
