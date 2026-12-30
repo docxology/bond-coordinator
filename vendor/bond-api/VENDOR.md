@@ -9,7 +9,7 @@ moment that stops being true.
 | --- | --- |
 | Upstream | `docxology/bond-api` |
 | Commit | `c0362ff0c9d76f80578478b8309d0deba79835fe` |
-| Copied | 10 files — `src/bond_api/**` plus `LICENSE`, `README.md`, `pyproject.toml` |
+| Copied | 11 files — `src/bond_api/**` plus `LICENSE`, `README.md`, `TODO.md`, `pyproject.toml` |
 | Not copied | upstream `tests/`, `docs/`, `uv.lock`, and CI configuration |
 
 **Why it is here.** The package is not installable from an index, and the
@@ -20,7 +20,7 @@ there.
 **Refreshing.** Re-copy from a clean upstream checkout and re-record:
 
 ```bash
-scripts/vendor.py --refresh --from <path to a bond-api checkout> [--sha <commit>]
+scripts/vendor.py --refresh --package bond-api --from <upstream checkout> [--sha <commit>]
 ```
 
 Edits belong upstream. A change made here is caught by
